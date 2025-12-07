@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SmartInvest PRO — BBCA (Final)</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+  :root{
+    --bg:#0f1720; --panel:#0b1220; --muted:#9aa6b2; --accent:#06b6d4; --green:#16a34a; --red:#ef4444;
+    --light-bg:#f4f7fb; --light-panel:#fff; --light-muted:#5b6b7a; --light-accent:#0b75d1;
+  }
+  body{margin:0;font-family:Inter, "Segoe UI", system-ui, Arial;background:var(--bg);color:#e6eef6;transition:all .25s}
+  a {text-decoration: none;}
+  
+  /* Layout */
+  .app{max-width:1440px;margin:0 auto;padding:10px; filter: blur(0); transition: filter 0.3s;}
+  .app.locked { filter: blur(8px); pointer-events: none; }
+
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:10px 15px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 15px; background: var(--panel); border-radius: 12px;}
+  .brand{display:flex;gap:10px;align-items:center;font-weight:800; font-size: 1.3rem; color:var(--accent); letter-spacing: -0.5px;}
+  .controls{display:flex;gap:12px;align-items:center}
+  
+  .layout{display:grid;grid-template-columns:280px 1fr 320px;gap:15px;}
+  .card-custom{background:var(--panel);border-radius:10px;padding:15px;border:1px solid rgba(255,255,255,0.05); height: 100%; display: flex; flex-direction: column;}
+  
+  /* Chart & Orderbook */
+  .chart-wrap{flex-grow: 1; min-height: 500px; border-radius: 8px; overflow: hidden;}
+  
+  .orderbook{flex-grow: 1; overflow:auto; font-family: 'Consolas', monospace; font-size: 12px;}
+  .order-row{display:flex;justify-content:space-between;padding:4px 8px;border-bottom: 1px solid rgba(255,255,255,0.02);}
+  .order-row:hover{background: rgba(255,255,255,0.03);}
+  .order-row.buy span:first-child{color:var(--green);}
+  .order-row.sell span:first-child{color:var(--red);}
+
+  /* News Feed Modern */
+  .news-item { padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .news-item:last-child { border-bottom: none; }
+  .news-meta { font-size: 10px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between;}
+  .news-tag { background: rgba(6, 182, 212, 0.15); color: var(--accent); padding: 2px 6px; border-radius: 4px; font-weight: 700; }
+  .news-link { color: #e6eef6; transition: 0.2s; display: block; }
+  .news-link:hover { color: var(--accent); text-decoration: underline; }
+  .news-title { font-size: 13px; font-weight: 500; line-height: 1.4; }
+
+  /* Inputs & Buttons */
+  .form-control-custom{background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); color:inherit; border-radius:6px; padding:.6rem; width:100%; font-size: 14px; font-weight: 600;}
+  .form-control-custom:focus{border-color: var(--accent); outline: none;}
+  
+  .btn-buy{background:var(--green);color:#fff;border-radius:6px;padding:12px;border:0;width:100%; font-weight: 800; margin-top: 10px; transition: 0.2s;}
+  .btn-sell{background:var(--red);color:#fff;border-radius:6px;padding:12px;border:0;width:100%; font-weight: 800; margin-top: 10px; transition: 0.2s;}
+  .btn-buy:hover {filter: brightness(1.1); transform: translateY(-2px);}
+  .btn-sell:hover {filter: brightness(1.1); transform: translateY(-2px);}
+  
+  .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.1);color:inherit;padding:6px 12px;border-radius:8px; font-size: 0.85rem;}
+  .btn-ghost:hover{background:rgba(255,255,255,0.05); border-color: var(--accent); color: var(--accent);}
+
+  /* Modal Dark */
+  .modal-content { background-color: var(--panel); color: #e6eef6; border: 1px solid rgba(255,255,255,0.1); }
+  .modal-header { border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .modal-footer { border-top: 1px solid rgba(255,255,255,0.1); }
+  .form-control { background-color: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: white; }
+  .form-control:focus { background-color: rgba(255,255,255,0.1); color: white; border-color: var(--accent); box-shadow: none; }
+
+  /* Light Mode */
+  .light-mode{background:var(--light-bg);color:#111}
+  .light-mode .topbar, .light-mode .card-custom{background:var(--light-panel);color:#111;border:1px solid #dde2e5}
+  .light-mode .form-control-custom{border:1px solid #ccc;color:#111; background: #fff;}
+  .light-mode .btn-ghost{border: 1px solid #ccc; color: #333;}
+  .light-mode .form-control { background-color: #fff; border: 1px solid #ccc; color: #000; }
+  .light-mode .form-control:focus { background-color: #fff; color: #000; }
+  .light-mode .news-link { color: #222; }
+  .light-mode .news-link:hover { color: var(--light-accent); }
+
+  @media(max-width:1200px){.layout{grid-template-columns:1fr 1fr;}}
+  @media(max-width:768px){.layout{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<div class="modal fade" id="loginModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-body p-4 text-center">
+        <div class="mb-3 text-info" style="font-size: 3rem;"><i class="fa-solid fa-fingerprint"></i></div>
+        <h4 class="mb-1 fw-bold">SmartInvest PRO</h4>
+        <p class="small text-muted mb-4">Trading Simulation Platform</p>
+        
+        <div class="form-floating mb-3 text-start">
+          <input type="text" class="form-control" id="loginUser" placeholder="Username">
+          <label for="loginUser">Username</label>
+        </div>
+        <div class="form-floating mb-3 text-start">
+          <input type="password" class="form-control" id="loginPass" placeholder="Password">
+          <label for="loginPass">Password (Opsional)</label>
+        </div>
+        
+        <button type="button" class="btn btn-info w-100 fw-bold text-white py-2 mb-2" id="doLogin">Masuk Dashboard</button>
+        <button type="button" class="btn btn-link text-decoration-none text-muted btn-sm" id="btnSkipLogin">Lanjut sebagai Tamu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="finModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-file-invoice-dollar me-2"></i> Laporan Keuangan - BBCA</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row">
+          <div class="col-md-4 border-end border-secondary border-opacity-10">
+            <h6 class="text-muted mb-3">Q3 2024 Summary</h6>
+            <div class="mb-3">
+              <small class="d-block text-muted">Net Income</small>
+              <h4 class="fw-bold text-success">Rp 41.1 T <small class="fs-6 text-success"><i class="fa-solid fa-arrow-up"></i> 12.8%</small></h4>
+            </div>
+            <div class="mb-3">
+                <small class="d-block text-muted">Valuasi</small>
+                <div class="d-flex justify-content-between mt-1"><span>PER</span><span class="fw-bold">23.45x</span></div>
+                <div class="d-flex justify-content-between"><span>PBV</span><span class="fw-bold">4.82x</span></div>
+            </div>
+          </div>
+          <div class="col-md-8">
+            <h6 class="text-muted mb-3">Income Statement (Triliun Rp)</h6>
+            <table class="table table-sm table-dark table-hover" style="font-size:13px; --bs-table-bg: transparent;">
+                <thead><tr class="text-muted"><th>Indikator</th><th class="text-end">2023</th><th class="text-end">2024 (Est)</th></tr></thead>
+                <tbody>
+                    <tr><td>Pendapatan</td><td class="text-end">75.4</td><td class="text-end text-info">82.5</td></tr>
+                    <tr class="fw-bold border-top"><td>Laba Bersih</td><td class="text-end">48.6</td><td class="text-end text-success">54.3</td></tr>
+                </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app locked" id="mainApp">
+
+  <div class="topbar">
+    <div class="brand"><i class="fa-solid fa-layer-group"></i> SmartInvest PRO</div>
+    <div class="controls">
+      <div id="userDisplay" class="small text-muted me-2"><i class="fa-regular fa-user me-1"></i> Guest</div>
+      <button id="btnTheme" class="btn-ghost" title="Ubah Tema"><i class="fa-solid fa-moon"></i></button>
+      <button id="btnLogout" class="btn-ghost text-danger" style="display:none" title="Keluar"><i class="fa-solid fa-power-off"></i></button>
+    </div>
+  </div>
+
+  <div class="layout">
+    
+    <div style="display: flex; flex-direction: column; gap: 15px;">
+      
+      <div class="card-custom" style="flex-grow: 1; min-height: 300px;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+             <h6 class="m-0 text-info fw-bold" style="font-size: 12px;">ORDER BOOK (LIVE)</h6>
+             <button class="btn btn-xs btn-link text-decoration-none text-muted p-0" onclick="genOrders()" style="font-size:10px"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div class="d-flex justify-content-between text-muted" style="font-size:10px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:4px;">
+            <span>BID VOL</span><span>PRICE</span><span>OFFER VOL</span>
+        </div>
+        <div class="orderbook" id="orderbookContainer"></div>
+      </div>
+
+      <div class="card-custom" style="flex-grow: 1;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+             <h6 class="m-0 text-warning fw-bold" style="font-size: 12px;"><i class="fa-regular fa-newspaper me-1"></i> MARKET NEWS</h6>
+             <span class="badge bg-dark border border-secondary" style="font-size: 9px;">Click to Read</span>
+        </div>
+        <div id="newsList" style="overflow: hidden;">
+            </div>
+      </div>
+
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 15px;">
+      
+      <div class="card-custom" style="flex-grow: 2; padding: 0; overflow:hidden; position:relative; min-height: 400px;">
+        <div class="chart-wrap">
+          <div id="tvchart"></div>
+        </div>
+      </div>
+
+      <div class="card-custom" style="flex-grow: 0;">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="m-0 fw-bold text-white">BBCA <span class="text-muted fs-6">PT Bank Central Asia Tbk</span></h5>
+                <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 mt-1">Strong Buy</span>
+            </div>
+            <div class="text-end">
+                <h4 class="m-0 fw-bold" id="livePriceHeader">Rp 10.250</h4>
+                <small class="text-success"><i class="fa-solid fa-caret-up"></i> +1.48%</small>
+            </div>
+        </div>
+        <hr class="my-3" style="opacity: 0.1;">
+        <div class="d-flex justify-content-between text-center">
+            <div><small class="text-muted d-block" style="font-size:10px">MKT CAP</small><span class="fw-bold" style="font-size:13px">1,250 T</span></div>
+            <div><small class="text-muted d-block" style="font-size:10px">P/E RATIO</small><span class="fw-bold" style="font-size:13px">23.4x</span></div>
+            <div><small class="text-muted d-block" style="font-size:10px">DIV YIELD</small><span class="fw-bold text-success" style="font-size:13px">2.8%</span></div>
+            <div>
+                <button class="btn btn-sm btn-outline-light" style="font-size: 11px;" onclick="finModal.show()">Laporan Keuangan <i class="fa-solid fa-arrow-right ms-1"></i></button>
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card-custom">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="m-0 text-muted fw-bold">TRADING</h6>
+            <span class="badge bg-success">Online</span>
+        </div>
+        
+        <div class="bg-dark bg-opacity-50 p-3 rounded mb-3 border border-secondary border-opacity-10">
+            <label class="small text-muted d-block">Buying Power (Demo)</label>
+            <h5 class="fw-bold text-info m-0" id="demoBalance">Rp 100.000.000</h5>
+        </div>
+
+        <div class="mb-2">
+             <label class="small text-muted mb-1">Harga (Rp)</label>
+             <input type="number" id="inputPrice" class="form-control-custom text-end fw-bold" value="10250">
+        </div>
+        <div class="mb-3">
+             <label class="small text-muted mb-1">Lot</label>
+             <input type="number" id="inputLot" class="form-control-custom text-end fw-bold" value="1">
+        </div>
+
+        <div class="row g-2">
+            <div class="col-6"><button class="btn-buy" onclick="trade('BUY')">BUY</button></div>
+            <div class="col-6"><button class="btn-sell" onclick="trade('SELL')">SELL</button></div>
+        </div>
+
+        <hr style="opacity:0.1; margin:20px 0">
+
+        <h6 class="mb-2 text-muted fw-bold" style="font-size: 11px; letter-spacing: 1px;">PORTOFOLIO SAYA</h6>
+        <div class="d-flex justify-content-between mb-1" style="font-size: 13px;">
+            <span class="text-muted">Lot:</span>
+            <span class="fw-bold" id="ownedLots">0</span>
+        </div>
+        <div class="d-flex justify-content-between mb-1" style="font-size: 13px;">
+            <span class="text-muted">Avg:</span>
+            <span class="fw-bold" id="avgPrice">-</span>
+        </div>
+        <div class="d-flex justify-content-between mb-1" style="font-size: 13px;">
+            <span class="text-muted">Profit/Loss:</span>
+            <span class="fw-bold" id="pnl">Rp 0 (0%)</span>
+        </div>
+        
+        <div class="mt-3 d-grid gap-2">
+            <button class="btn btn-sm btn-ghost w-100" style="font-size: 11px;" onclick="exportCSV()"><i class="fa-solid fa-download me-1"></i> Download History</button>
+            <button class="btn btn-sm btn-ghost w-100 text-danger" style="font-size: 11px;" onclick="resetDemo()">Reset Akun</button>
+        </div>
+      </div>
+
+      <div class="card-custom mt-3" style="flex-grow: 1;">
+         <h6 class="mb-2 text-muted fw-bold" style="font-size: 11px;">HISTORY ORDER</h6>
+         <div id="tradeHistory" style="font-size:11px; max-height:180px; overflow:auto; opacity:0.9;">
+             <div class="text-center text-muted mt-4">Belum ada transaksi.</div>
+         </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+/* --- 1. CONFIG & STATE --- */
+let loginModal;
+const finModal = new bootstrap.Modal(document.getElementById('finModal'));
+const mainApp = document.getElementById('mainApp');
+let currentPrice = 10250; 
+
+let state = {
+    balance: Number(localStorage.getItem('si_bal') || 100000000),
+    lots: Number(localStorage.getItem('si_lots') || 0),
+    avg: Number(localStorage.getItem('si_avg') || 0),
+    history: JSON.parse(localStorage.getItem('si_hist') || '[]'),
+    user: localStorage.getItem('si_user') || null
+};
+
+/* --- 2. NEWS FEED (Clickable Links) --- */
+const newsData = [
+    { tag: 'DIVIDEN', title: 'BBCA Akan Bagikan Dividen Interim Tunai Rp 50 per Saham', time: '10m lalu', url: 'https://www.google.com/search?q=BBCA+dividen+interim+terbaru' },
+    { tag: 'ANALISIS', title: 'Asing Net Buy Rp 300 Miliar di BBCA, Target Harga Rp 11.500', time: '1j lalu', url: 'https://www.google.com/search?q=analisis+saham+BBCA+hari+ini' },
+    { tag: 'GLOBAL', title: 'The Fed Tahan Suku Bunga, Sektor Perbankan RI Menguat', time: '3j lalu', url: 'https://www.google.com/search?q=The+Fed+suku+bunga+bank+indonesia' },
+    { tag: 'EKONOMI', title: 'Pertumbuhan Kredit BCA Naik 12% YoY di Kuartal III 2024', time: '5j lalu', url: 'https://www.google.com/search?q=kinerja+keuangan+BCA+Q3+2024' },
+    { tag: 'IHSG', title: 'IHSG Ditutup Hijau, Sektor Keuangan Jadi Penopang Utama', time: 'Kemarin', url: 'https://www.google.com/search?q=IHSG+hari+ini+penutupan' }
+];
+
+function renderNews() {
+    const el = document.getElementById('newsList');
+    el.innerHTML = newsData.map(n => `
+        <div class="news-item">
+            <div class="news-meta">
+                <span class="news-tag">${n.tag}</span>
+                <span>${n.time}</span>
+            </div>
+            <a href="${n.url}" target="_blank" class="news-link">
+                <div class="news-title">${n.title}</div>
+            </a>
+        </div>
+    `).join('');
+}
+
+/* --- 3. ORDER BOOK SIMULATION --- */
+function genOrders() {
+    const container = document.getElementById('orderbookContainer');
+    
+    const change = (Math.random() > 0.5 ? 25 : -25);
+    currentPrice += (Math.random() > 0.7 ? change : 0); 
+    if(currentPrice < 5000) currentPrice = 5000;
+
+    // Update UI Prices
+    if(document.getElementById('livePriceHeader')) {
+         document.getElementById('livePriceHeader').innerText = 'Rp ' + currentPrice.toLocaleString('id-ID');
+    }
+    if(document.getElementById('inputPrice')) {
+         document.getElementById('inputPrice').value = currentPrice;
+    }
+
+    let html = '';
+    // Ask (Jual)
+    for(let i=5; i>=1; i--) {
+        let p = currentPrice + (i * 25);
+        let v = Math.floor(Math.random() * 5000) + 100;
+        html += `<div class="order-row sell"><span class="text-secondary">${v}</span> <span class="fw-bold">${p}</span> <span>-</span></div>`;
+    }
+    // Current
+    html += `<div class="order-row" style="background:rgba(255,255,255,0.05); text-align:center; font-weight:bold; padding: 8px 0;">${currentPrice}</div>`;
+    // Bid (Beli)
+    for(let i=1; i<=5; i++) {
+        let p = currentPrice - (i * 25);
+        let v = Math.floor(Math.random() * 5000) + 100;
+        html += `<div class="order-row buy"><span>-</span> <span class="fw-bold">${p}</span> <span class="text-secondary">${v}</span></div>`;
+    }
+    container.innerHTML = html;
+    
+    updateUI();
+}
+
+/* --- 4. APP LOGIC --- */
+function initApp() {
+    // Init login modal instance
+    loginModal = new bootstrap.Modal(document.getElementById('loginModal'), {backdrop: 'static', keyboard: false});
+
+    if(state.user){
+        unlockApp(state.user);
+    } else {
+        loginModal.show();
+    }
+}
+
+function unlockApp(username){
+    mainApp.classList.remove('locked');
+    document.getElementById('userDisplay').innerHTML = `<i class="fa-solid fa-user-check text-success me-1"></i> ${username}`;
+    document.getElementById('btnLogout').style.display = 'inline-block';
+    
+    // START EVERYTHING ONLY AFTER LOGIN
+    setTimeout(() => {
+        initTradingView();
+        renderNews();
+        genOrders();
+        setInterval(genOrders, 2000);
+        updateUI();
+    }, 100);
+}
+
+document.getElementById('doLogin').addEventListener('click', function(){
+    const u = document.getElementById('loginUser').value.trim();
+    if(!u) { alert('Masukkan username!'); return; }
+    localStorage.setItem('si_user', u);
+    state.user = u;
+    unlockApp(u);
+    loginModal.hide();
+});
+
+document.getElementById('btnSkipLogin').addEventListener('click', function(){
+    unlockApp('Guest Trader');
+    loginModal.hide();
+});
+
+document.getElementById('btnLogout').addEventListener('click', function(){
+    if(confirm('Logout dari akun?')){
+        localStorage.removeItem('si_user');
+        location.reload();
+    }
+});
+
+function updateUI(){
+    document.getElementById('demoBalance').innerText = 'Rp ' + state.balance.toLocaleString('id-ID');
+    document.getElementById('ownedLots').innerText = state.lots;
+    document.getElementById('avgPrice').innerText = state.avg > 0 ? state.avg.toLocaleString('id-ID') : '-';
+    
+    // --- REALTIME PnL CALCULATION ---
+    if(state.lots > 0){
+        const currentVal = state.lots * 100 * currentPrice;
+        const buyVal = state.lots * 100 * state.avg;
+        const pnlVal = currentVal - buyVal;
+        const pnlPct = (pnlVal / buyVal) * 100;
+        
+        const colorClass = pnlVal >= 0 ? 'text-success' : 'text-danger';
+        const sign = pnlVal >= 0 ? '+' : '';
+        
+        document.getElementById('pnl').innerHTML = `<span class="${colorClass}">${sign}Rp ${pnlVal.toLocaleString('id-ID')} (${pnlPct.toFixed(2)}%)</span>`;
+    } else {
+        document.getElementById('pnl').innerText = 'Rp 0 (0%)';
+    }
+
+    // Render History
+    const histEl = document.getElementById('tradeHistory');
+    if(state.history.length > 0){
+        histEl.innerHTML = state.history.map(h => 
+            `<div class="d-flex justify-content-between border-bottom border-secondary border-opacity-10 py-1">
+                <div><span class="${h.type=='BUY'?'text-success':'text-danger'} fw-bold">${h.type}</span> <span class="text-muted ms-1">${h.time}</span></div>
+                <div class="text-end"><span>${h.lot} lot</span> @ ${h.price}</div>
+            </div>`
+        ).join('');
+    } else {
+        histEl.innerHTML = '<div class="text-center text-muted mt-4">Belum ada transaksi.</div>';
+    }
+    saveState();
+}
+
+function trade(type){
+    const lotInput = Number(document.getElementById('inputLot').value);
+    const priceInput = currentPrice; 
+    const total = lotInput * 100 * priceInput;
+
+    if(type === 'BUY'){
+        if(state.balance >= total){
+            const oldVal = state.lots * 100 * state.avg;
+            const newVal = total;
+            const newLots = state.lots + lotInput;
+            state.avg = Math.round((oldVal + newVal) / (newLots * 100));
+            
+            state.balance -= total;
+            state.lots += lotInput;
+            logTrade('BUY', lotInput, priceInput);
+        } else {
+            alert('Saldo demo tidak cukup!');
+        }
+    } else {
+        if(state.lots >= lotInput){
+            state.balance += total;
+            state.lots -= lotInput;
+            if(state.lots === 0) state.avg = 0;
+            logTrade('SELL', lotInput, priceInput);
+        } else {
+            alert('Lot tidak mencukupi!');
+        }
+    }
+    updateUI();
+}
+
+function logTrade(type, lot, price){
+    state.history.unshift({type, lot, price, time: new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'})});
+    if(state.history.length > 30) state.history.pop();
+}
+
+function saveState(){
+    localStorage.setItem('si_bal', state.balance);
+    localStorage.setItem('si_lots', state.lots);
+    localStorage.setItem('si_avg', state.avg);
+    localStorage.setItem('si_hist', JSON.stringify(state.history));
+}
+
+function resetDemo(){
+    if(confirm('Reset portofolio ke awal (Rp 100jt)?')){
+        state.balance = 100000000;
+        state.lots = 0;
+        state.avg = 0;
+        state.history = [];
+        updateUI();
+    }
+}
+
+function exportCSV(){
+    if(state.history.length === 0) { alert('Belum ada data history!'); return; }
+    let csv = "Type,Lot,Price,Time\n";
+    state.history.forEach(row => {
+        csv += `${row.type},${row.lot},${row.price},${row.time}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('hidden', '');
+    a.setAttribute('href', url);
+    a.setAttribute('download', 'history_saham_bbca.csv');
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+
+/* --- 5. CHART & THEME --- */
+function initTradingView(){
+    if(document.getElementById('tvchart').innerHTML !== "") return;
+    try {
+        new TradingView.widget({
+          "container_id": "tvchart",
+          "width": "100%",
+          "height": "100%",
+          "symbol": "IDX:BBCA",
+          "interval": "D",
+          "timezone": "Asia/Jakarta",
+          "theme": document.body.classList.contains('light-mode') ? "light" : "dark",
+          "style": "1",
+          "locale": "id",
+          "toolbar_bg": "#f1f3f6",
+          "enable_publishing": false,
+          "allow_symbol_change": true,
+          "hide_side_toolbar": false,
+          "details": true,
+          "hotlist": true,
+          "calendar": true
+        });
+    } catch(e) {
+        console.log("Chart offline");
+    }
+}
+
+document.getElementById('btnTheme').addEventListener('click', function(){
+    document.body.classList.toggle('light-mode');
+    document.getElementById('tvchart').innerHTML = ""; 
+    initTradingView();
+});
+
+// Start App
+initApp();
+
+</script>
+</body>
+</html>
